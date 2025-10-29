@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>WordMaster A2</title>
+  <style>
+    :root {
+      --bg-day: linear-gradient(135deg, #1e3c72, #2a5298);
+      --bg-night: linear-gradient(135deg, #0f0f1e, #1a1a2e);
+      --text-day: #ffffff;
+      --text-night: #e0e0e0;
+      --card-day: rgba(255, 255, 255, 0.15);
+      --card-night: rgba(0, 0, 0, 0.4);
+      --accent: #ffd700;
+      --correct: #4ade80;
+      --wrong: #f87171;
+      --btn-bg: #ffd700;
+      --btn-text: #000;
+      --timer-red: #ef4444;
+    }
+
+    [data-theme="light"] { --bg: var(--bg-day); --text: var(--text-day); --card: var(--card-day); }
+    [data-theme="dark"]  { --bg: var(--bg-night); --text: var(--text-night); --card: var(--card-night); }
+
+    * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',sans-serif; }
+    body { background:var(--bg); color:var(--text); min-height:100vh; transition:all .5s; position:relative; overflow-x:hidden; }
+    .particles { position:fixed; inset:0; pointer-events:none; z-index:0; }
+    .particle { position:absolute; background:var(--accent); border-radius:50%; opacity:.3; animation:float 15s infinite linear; }
+    @keyframes float { 0%{transform:translateY(100vh) translateX(0);opacity:0} 10%{opacity:.3} 90%{opacity:.3} 100%{transform:translateY(-100px) translateX(100px);opacity:0} }
+
+    .container { max-width:650px; margin:40px auto; padding:30px; background:var(--card); border-radius:20px; box-shadow:0 10px 30px rgba(0,0,0,.3); backdrop-filter:blur(10px); border:1px solid rgba(255,215,0,.2); position:relative; z-index:1; }
+    header { display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; }
+    h1 { font-size:2rem; background:linear-gradient(90deg,#ffd700,#ffed99); -webkit-background-clip:text; -webkit-text-fill-color:transparent; text-shadow:0 0 10px rgba(255,215,0,.3); }
+    .theme-toggle { background:none; border:2px solid var(--accent); color:var(--accent); padding:8px 12px; border-radius:50px; cursor:pointer; font-size:1.2rem; transition:all .3s; }
+    .theme-toggle:hover { background:var(--accent); color:#000; transform:scale(1.1); }
+
+    .stats { display:flex; justify-content:space-around; margin:15px 0; font-size:0.9rem; color:var(--accent); }
+    .stats div { text-align:center; }
+
+    .author-info { margin-top:10px; text-align:right; font-size:.9rem; color:var(--accent); }
+    .author-name { cursor:pointer; text-decoration:underline; font-weight:600; }
+    .author-name:hover { color:#fff; }
+
+    .modal, .cert-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.9); justify-content:center; align-items:center; z-index:1000; backdrop-filter:blur(5px); }
+    .modal-content, .cert-content { background:var(--card); padding:30px; border-radius:20px; max-width:500px; width:90%; border:2px solid var(--accent); position:relative; text-align:center; }
+    .close { position:absolute; top:10px; right:15px; font-size:1.8rem; color:var(--accent); cursor:pointer; }
+
+    .greeting { text-align:center; margin:20px 0; font-size:1.1rem; color:#ffd700; font-style:italic; }
+
+    .level-selector { display:flex; justify-content:center; gap:15px; margin:25px 0; flex-wrap:wrap; }
+    .level-btn { padding:12px 20px; background:var(--card); border:2px solid var(--accent); color:var(--accent); border-radius:50px; cursor:pointer; transition:all .3s; font-weight:bold; }
+    .level-btn:hover, .level-btn.active { background:var(--accent); color:#000; }
+    .level-btn.locked { opacity:0.5; cursor:not-allowed; border-color:#666; color:#666; }
+
+    .quiz-container { display:none; margin-top:20px; }
+    .question-row { display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:20px; }
+    .question { font-size:1.3rem; font-weight:600; }
+    .speak-btn { background:none; border:none; cursor:pointer; font-size:1.5rem; color:var(--accent); }
+    .timer { font-weight:bold; color:var(--accent); font-size:1.3rem; }
+    .options { display:grid; gap:12px; }
+    .option { padding:15px; background:rgba(255,255,255,.1); border-radius:12px; cursor:pointer; transition:all .3s; border:2px solid transparent; }
+    .option:hover { background:rgba(255,215,0,.2); border-color:var(--accent); }
+    .option.correct { background:var(--correct); color:#000; border-color:var(--correct); }
+    .option.wrong { background:var(--wrong); color:#fff; border-color:var(--wrong); }
+
+    .progress { margin:20px 0; height:8px; background:rgba(255,255,255,.2); border-radius:4px; overflow:hidden; }
+    .progress-bar { height:100%; background:var(--accent); width:0; transition:width .4s ease; }
+
+    .result { text-align:center; margin:20px 0; padding:20px; background:rgba(0,0,0,.2); border-radius:15px; display:none; }
+    .result h3 { color:var(--accent); margin-bottom:10px; }
+    .next-btn, .cert-btn { margin:10px; padding:12px 30px; background:var(--btn-bg); color:var(--btn-text); border:none; border-radius:50px; cursor:pointer; font-weight:bold; }
+
+    .cert-content h2 { background:linear-gradient(90deg,#ffd700,#ffed99); -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin:15px 0; }
+    .cert-content p { margin:8px 0; font-size:1rem; }
+
+    @media (max-width:600px) {
+      .container { margin:20px; padding:20px; }
+      h1 { font-size:1.6rem; }
+      header { flex-direction:column; gap:15px; text-align:center; }
+      .author-info { text-align:center; }
+      .question-row { flex-direction:column; text-align:center; }
+      .speak-btn { font-size:1.3rem; }
+    }
+  </style>
+</head>
+<body data-theme="dark">
+
+  <div class="particles" id="particles"></div>
+
+  <div class="container">
+    <header>
+      <h1>WordMaster A2</h1>
+      <button class="theme-toggle" id="themeToggle">Sun</button>
+    </header>
+
+    <div class="stats">
+      <div><strong>Ball:</strong> <span id="totalScore">0</span></div>
+      <div><strong>Rekord:</strong> <span id="highScore">0</span></div>
+      <div><strong>Bosqich:</strong> <span id="currentLevel">1</span>/4</div>
+    </div>
+
+    <div class="author-info">
+      <div class="author-name" id="authorName">Abdug‘ofurov Shokhjakhonbek</div>
+    </div>
+
+    <p class="greeting">
+      Assalomu alaykum! Ushbu ilova <strong>Shokhjakhonbek</strong> tomonidan yaratilgan.
+    </p>
+
+    <div class="level-selector">
+      <button class="level-btn active" data-level="1">1-bosqich</button>
+      <button class="level-btn locked" data-level="2">2-bosqich</button>
+      <button class="level-btn locked" data-level="3">3-bosqich</button>
+      <button class="level-btn locked" data-level="4">4-bosqich</button>
+    </div>
+
+    <div id="quizContainer" class="quiz-container">
+      <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="question-row">
+        <div class="question" id="question"></div>
+        <button class="speak-btn" id="speakBtn">Speaker</button>
+      </div>
+      <div class="timer" id="timer">10</div>
+      <div class="options" id="options"></div>
+      <div class="result" id="result"></div>
+    </div>
+
+    <div id="welcome" style="text-align:center; margin-top:30px;">
+      <p><strong>1-bosqichni tanlang va boshlang!</strong></p>
+      <p style="font-size:0.9rem; color:#aaa; margin-top:10px;">
+        Har savolga <strong>10 soniya</strong>. 20+ ball — keyingi bosqich. To‘liq tugatsangiz — sertifikat!
+      </p>
+    </div>
+  </div>
+
+  <!-- Muallif haqida (jiddiy) -->
+  <div class="modal" id="authorModal">
+    <div class="modal-content">
+      <span class="close" id="closeModal">x</span>
+      <h3 style="color:var(--accent); margin-bottom:20px;">Abdugofurov Shokhjakhonbek</h3>
+      <ul style="list-style:none; padding:0; text-align:left; font-size:0.95rem; line-height:1.8;">
+        <li>Master's degree — Andijan State University</li>
+        <li>Holder of the Zahiriddin Muhammad Babur Scholarship</li>
+        <li>Junior Developer — Python, JavaScript, HTML</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Sertifikat -->
+  <div class="cert-modal" id="certModal">
+    <div class="cert-content">
+      <span class="close" id="closeCert">x</span>
+      <h2>Sertifikat</h2>
+      <p><strong>Ism:</strong> <span id="certName">Foydalanuvchi</span></p>
+      <p><strong>Umumiy ball:</strong> <span id="certScore">0</span>/100</p>
+      <p><strong>Tugatilgan vaqt:</strong> <span id="certDate"></span></p>
+      <p style="margin-top:20px; font-style:italic; color:#ffd700;">
+        A2 darajasidagi 100 ta so‘zni muvaffaqiyatli o‘rganganingiz uchun!
+      </p>
+      <button class="cert-btn" onclick="window.print()">Chop etish</button>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 100 TA SO'Z ====================
+    const words = [
+      {en:"arrive", uz:"yetib kelmoq"}, {en:"borrow", uz:"qarzga olmoq"}, {en:"build", uz:"qurmoq"}, {en:"carry", uz:"ko‘tarmoq"},
+      {en:"change", uz:"o‘zgartirmoq"}, {en:"choose", uz:"tanlamoq"}, {en:"collect", uz:"yig‘moq"}, {en:"decide", uz:"qaror qilmoq"},
+      {en:"describe", uz:"tasvirlamoq"}, {en:"draw", uz:"chizmoq"}, {en:"drive", uz:"haydamoq"}, {en:"enjoy", uz:"zavqlanmoq"},
+      {en:"explain", uz:"tushuntirmoq"}, {en:"finish", uz:"tugatmoq"}, {en:"follow", uz:"ergashmoq"}, {en:"happen", uz:"sodir bo‘lmoq"},
+      {en:"hope", uz:"umid qilmoq"}, {en:"invite", uz:"taklif qilmoq"}, {en:"join", uz:"qo‘shilmoq"}, {en:"laugh", uz:"kulmoq"},
+      {en:"leave", uz:"tark etmoq"}, {en:"lend", uz:"qarz bermoq"}, {en:"listen", uz:"tinglamoq"}, {en:"look after", uz:"g‘amxo‘rlik qilmoq"},
+      {en:"lose", uz:"yo‘qotmoq"}, {en:"move", uz:"harakatlanmoq"}, {en:"need", uz:"kerak bo‘lmoq"}, {en:"open", uz:"ochmoq"},
+      {en:"order", uz:"buyurtma bermoq"}, {en:"paint", uz:"bo‘yamoq"}, {en:"plan", uz:"rejalashtirmoq"}, {en:"prefer", uz:"afzal ko‘rmoq"},
+      {en:"promise", uz:"va’da bermoq"}, {en:"push", uz:"itarmoq"}, {en:"pull", uz:"tortmoq"}, {en:"rain", uz:"yomg‘ir yog‘moq"},
+      {en:"remember", uz:"eslamoq"}, {en:"repair", uz:"ta’mirlamoq"}, {en:"save", uz:"saqlamoq"}, {en:"send", uz:"yubormoq"},
+      {en:"show", uz:"ko‘rsatmoq"}, {en:"sign", uz:"imzolamoq"}, {en:"sing", uz:"qo‘shiq aytmoq"}, {en:"sit", uz:"o‘tirmoq"},
+      {en:"sleep", uz:"uxlamoq"}, {en:"spend", uz:"sarflamoq"}, {en:"start", uz:"boshlamoq"}, {en:"stop", uz:"to‘xtamoq"},
+      {en:"study", uz:"o‘qimoq"}, {en:"travel", uz:"sayohat qilmoq"}, {en:"wait", uz:"kutmoq"}, {en:"wake up", uz:"uyg‘onmoq"},
+      {en:"walk", uz:"yurmoq"}, {en:"wash", uz:"yuvmoq"}, {en:"wear", uz:"kiyib yurmoq"}, {en:"win", uz:"yutmoq"},
+      {en:"work", uz:"ishlamoq"}, {en:"write", uz:"yozmoq"}, {en:"adult", uz:"kattalar"}, {en:"airport", uz:"aeroport"},
+      {en:"answer", uz:"javob"}, {en:"beach", uz:"plyaj"}, {en:"beginning", uz:"boshlanish"}, {en:"building", uz:"bino"},
+      {en:"capital", uz:"poytaxt"}, {en:"clothes", uz:"kiyimlar"}, {en:"company", uz:"kompaniya"}, {en:"countryside", uz:"qishloq joy"},
+      {en:"customer", uz:"mijoz"}, {en:"doctor", uz:"shifokor"}, {en:"dream", uz:"orzu / tush"}, {en:"education", uz:"ta’lim"},
+      {en:"exam", uz:"imtihon"}, {en:"factory", uz:"zavod"}, {en:"farm", uz:"ferma"}, {en:"flight", uz:"parvoz"},
+      {en:"fridge", uz:"muzlatkich"}, {en:"holiday", uz:"ta’til"}, {en:"hospital", uz:"shifoxona"}, {en:"hour", uz:"soat"},
+      {en:"idea", uz:"g‘oya"}, {en:"job", uz:"ish, kasb"}, {en:"journey", uz:"safar"}, {en:"language", uz:"til"},
+      {en:"library", uz:"kutubxona"}, {en:"meal", uz:"ovqat"}, {en:"minute", uz:"daqiqa"}, {en:"month", uz:"oy"},
+      {en:"neighbor", uz:"qo‘shni"}, {en:"news", uz:"yangiliklar"}, {en:"nurse", uz:"hamshira"}, {en:"parent", uz:"ota-ona"},
+      {en:"passport", uz:"pasport"}, {en:"picture", uz:"rasm"}, {en:"price", uz:"narx"}, {en:"problem", uz:"muammo"},
+      {en:"question", uz:"savol"}, {en:"reason", uz:"sabab"}, {en:"restaurant", uz:"restoran"}, {en:"weather", uz:"ob-havo"}
+    ];
+
+    const levels = [
+      words.slice(0, 25),
+      words.slice(25, 50),
+      words.slice(50, 75),
+      words.slice(75, 100)
+    ];
+
+    // ==================== STATE ====================
+    let currentLevel = 1;
+    let currentQuestion = 0;
+    let score = 0;
+    let totalScore = 0;
+    let questions = [];
+    let answered = false;
+    let timer = 10;  // 10 soniya
+    let timerInterval = null;
+    let startTime = null;
+
+    const stats = JSON.parse(localStorage.getItem('wordmaster_stats')) || {
+      highScore: 0,
+      totalScore: 0,
+      completed: false,
+      name: ''
+    };
+
+    // ==================== DOM ====================
+    const themeToggle = document.getElementById('themeToggle');
+    const body = document.body;
+    const levelBtns = document.querySelectorAll('.level-btn');
+    const quizContainer = document.getElementById('quizContainer');
+    const welcome = document.getElementById('welcome');
+    const questionEl = document.getElementById('question');
+    const speakBtn = document.getElementById('speakBtn');
+    const timerEl = document.getElementById('timer');
+    const optionsEl = document.getElementById('options');
+    const progressBar = document.getElementById('progressBar');
+    const resultEl = document.getElementById('result');
+    const totalScoreEl = document.getElementById('totalScore');
+    const highScoreEl = document.getElementById('highScore');
+    const currentLevelEl = document.getElementById('currentLevel');
+
+    totalScoreEl.textContent = stats.totalScore;
+    highScoreEl.textContent = stats.highScore;
+
+    // Theme
+    const saved = localStorage.getItem('theme') || 'dark';
+    body.dataset.theme = saved;
+    themeToggle.textContent = saved === 'light' ? 'Moon' : 'Sun';
+    themeToggle.addEventListener('click', () => {
+      const next = body.dataset.theme === 'light' ? 'dark' : 'light';
+      body.dataset.theme = next;
+      themeToggle.textContent = next === 'light' ? 'Moon' : 'Sun';
+      localStorage.setItem('theme', next);
+    });
+
+    // Modals
+    document.getElementById('authorName').onclick = () => document.getElementById('authorModal').style.display = 'flex';
+    document.getElementById('closeModal').onclick = () => document.getElementById('authorModal').style.display = 'none';
+    document.getElementById('closeCert').onclick = () => document.getElementById('certModal').style.display = 'none';
+    window.onclick = e => {
+      if (e.target.classList.contains('modal') || e.target.classList.contains('cert-modal')) {
+        e.target.style.display = 'none';
+      }
+    };
+
+    // Particles
+    function createParticle() {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      const s = Math.random()*5 + 3;
+      p.style.width = p.style.height = `${s}px`;
+      p.style.left = `${Math.random()*100}vw`;
+      p.style.animationDuration = `${Math.random()*10 + 10}s`;
+      p.style.animationDelay = `${Math.random()*5}s`;
+      document.getElementById('particles').appendChild(p);
+      setTimeout(() => p.remove(), 20000);
+    }
+    setInterval(createParticle, 800);
+    for (let i = 0; i < 15; i++) setTimeout(createParticle, i * 300);
+
+    // TTS
+    function speak(text) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.8;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    // Timer (10 soniya)
+    function startTimer() {
+      timer = 10;
+      timerEl.textContent = timer;
+      timerEl.style.color = 'var(--accent)';
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        timer--;
+        timerEl.textContent = timer;
+        if (timer <= 3) timerEl.style.color = 'var(--timer-red)';
+        if (timer <= 0) {
+          clearInterval(timerInterval);
+          if (!answered) selectAnswer(null, false);
+        }
+      }, 1000);
+    }
+
+    // Quiz
+    function shuffle(array) { return array.sort(() => Math.random() - 0.5); }
+
+    function generateQuestion(word) {
+      const correct = word.uz;
+      const distractors = words.filter(w => w.uz !== correct).map(w => w.uz);
+      const options = shuffle([correct, ...shuffle(distractors).slice(0, 3)]);
+      return { word: word.en, correct, options };
+    }
+
+    function startLevel(level) {
+      if (level > 1 && !localStorage.getItem(`level${level}Unlocked`)) return;
+      currentLevel = level;
+      currentQuestion = 0;
+      score = 0;
+      answered = false;
+      startTime = Date.now();
+
+      const levelWords = levels[level - 1];
+      questions = shuffle([...levelWords]).map(generateQuestion);
+
+      quizContainer.style.display = 'block';
+      welcome.style.display = 'none';
+      currentLevelEl.textContent = level;
+
+      levelBtns.forEach((btn, i) => {
+        const l = i + 1;
+        btn.classList.toggle('active', l === level);
+        const unlocked = l <= level || localStorage.getItem(`level${l}Unlocked`);
+        btn.classList.toggle('locked', !unlocked);
+      });
+
+      showQuestion();
+    }
+
+    function showQuestion() {
+      if (currentQuestion >= 25) {
+        endLevel();
+        return;
+      }
+
+      const q = questions[currentQuestion];
+      questionEl.textContent = q.word;
+      speakBtn.onclick = () => speak(q.word);
+      optionsEl.innerHTML = '';
+      answered = false;
+      startTimer();
+
+      q.options.forEach(opt => {
+        const btn = document.createElement('div');
+        btn.className = 'option';
+        btn.textContent = opt;
+        btn.onclick = () => selectAnswer(btn, opt === q.correct);
+        optionsEl.appendChild(btn);
+      });
+
+      progressBar.style.width = `${(currentQuestion / 25) * 100}%`;
+    }
+
+    function selectAnswer(btn, isCorrect) {
+      if (answered) return;
+      answered = true;
+      clearInterval(timerInterval);
+
+      const correctBtn = [...optionsEl.children].find(el => el.textContent === questions[currentQuestion].correct);
+      if (isCorrect) {
+        if (btn) btn.classList.add('correct');
+        score++;
+      } else {
+        if (btn) btn.classList.add('wrong');
+        correctBtn.classList.add('correct');
+      }
+
+      setTimeout(() => {
+        currentQuestion++;
+        showQuestion();
+      }, 1800);
+    }
+
+    function endLevel() {
+      clearInterval(timerInterval);
+      const passed = score >= 20;
+      totalScore += score;
+      totalScoreEl.textContent = totalScore;
+
+      const timeTaken = Math.floor((Date.now() - startTime) / 1000);
+      resultEl.style.display = 'block';
+      resultEl.innerHTML = `
+        <h3>${passed ? 'Ajoyib!' : 'Yana sinab ko‘ring!'}</h3>
+        <p>${score}/25 ball (vaqt: ${timeTaken}s)</p>
+        <p>${passed ? 'Keyingi bosqich ochildi!' : 'Kamida 20 ball kerak.'}</p>
+        <button class="next-btn" onclick="${passed ? `startLevel(${currentLevel + 1})` : `startLevel(${currentLevel})`}">
+          ${passed ? 'Keyingi bosqich' : 'Qaytadan'}
+        </button>
+      `;
+
+      if (passed && currentLevel < 4) {
+        localStorage.setItem(`level${currentLevel + 1}Unlocked`, 'true');
+        levelBtns[currentLevel].classList.remove('locked');
+      }
+
+      if (currentLevel === 4 && passed) {
+        stats.completed = true;
+        stats.totalScore = totalScore;
+        if (totalScore > stats.highScore) {
+          stats.highScore = totalScore;
+          highScoreEl.textContent = stats.highScore;
+        }
+        localStorage.setItem('wordmaster_stats', JSON.stringify(stats));
+        setTimeout(showCertificate, 1500);
+      }
+    }
+
+    function showCertificate() {
+      document.getElementById('certModal').style.display = 'flex';
+      document.getElementById('certName').textContent = stats.name || 'Foydalanuvchi';
+      document.getElementById('certScore').textContent = totalScore;
+      document.getElementById('certDate').textContent = new Date().toLocaleString('uz-UZ');
+    }
+
+    // Level buttons
+    levelBtns.forEach(btn => {
+      const level = parseInt(btn.dataset.level);
+      if (level > 1 && !localStorage.getItem(`level${level}Unlocked`)) {
+        btn.classList.add('locked');
+      }
+      btn.onclick = () => {
+        if (!btn.classList.contains('locked')) startLevel(level);
+      };
+    });
+
+    // Ism so'rash
+    if (!stats.name) {
+      const name = prompt("Ismingizni kiriting (sertifikat uchun):") || "Foydalanuvchi";
+      stats.name = name;
+      localStorage.setItem('wordmaster_stats', JSON.stringify(stats));
+    }
+
+    // Boshlash
+    startLevel(1);
+  </script>
+</body>
+</html>
